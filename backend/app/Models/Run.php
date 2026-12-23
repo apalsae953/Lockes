@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Support\Collection;
 
 #[Fillable(['name', 'game_id', 'game_name', 'vidas_max', 'vidas_actuales', 'extra_rules', 'encounters', 'team', 'custom_bosses', 'defeated_bosses'])]
 class Run extends Model
@@ -19,11 +20,23 @@ class Run extends Model
         ];
     }
 
-    protected $appends = ['captures_count'];
+    protected $appends = ['captures_count', 'deaths_count'];
 
-    public function getCapturesCountAttribute()
+    /** Pokémon conseguidos: ni rutas vacías ni los que escaparon. */
+    private function captures(): Collection
     {
-        return collect($this->encounters ?? [])->where('pokemon', '!=', '')->count();
+        return collect($this->encounters ?? [])
+            ->filter(fn ($encounter) => !empty($encounter['pokemon']) && ($encounter['status'] ?? null) !== 'No Atrapado');
+    }
+
+    public function getCapturesCountAttribute(): int
+    {
+        return $this->captures()->count();
+    }
+
+    public function getDeathsCountAttribute(): int
+    {
+        return $this->captures()->where('status', 'Muerto')->count();
     }
 
     public function user()

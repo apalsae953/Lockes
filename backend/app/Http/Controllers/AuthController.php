@@ -4,14 +4,26 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\User;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Laravel\Socialite\Facades\Socialite;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Laravel\Socialite\Contracts\User as GoogleUser;
+use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
+    private const MESSAGES = [
+        'name.required' => 'Escribe un nombre.',
+        'name.max' => 'El nombre es demasiado largo.',
+        'email.required' => 'Escribe tu email.',
+        'email.email' => 'El email no es válido.',
+        'email.max' => 'El email es demasiado largo.',
+        'password.required' => 'Escribe tu contraseña.',
+        'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
+    ];
+
     public function forgotPassword(Request $request)
     {
         $request->validate(['email' => 'required|email']);
@@ -58,16 +70,20 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
+            'email' => 'required|string|email|max:255',
             'password' => 'required|string|min:8',
-        ]);
+        ], self::MESSAGES);
+
+        if ($this->findByEmail($validated['email'])) {
+            throw ValidationException::withMessages(['email' => 'Ya existe una cuenta con ese email.']);
+        }
 
         $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
+            'name' => $validated['name'],
+            'email' => Str::lower($validated['email']),
+            'password' => $validated['password'], // el modelo la cifra (cast "hashed")
         ]);
 
         $token = $user->createToken('auth_token')->plainTextToken;
@@ -81,12 +97,12 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required',
-        ]);
+            'email' => 'required|string|email',
+            'password' => 'required|string',
+        ], self::MESSAGES);
 
         // Validación manual sin sesiones (compatible con Brave y cualquier navegador)
-        $user = User::where('email', $credentials['email'])->first();
+        $user = $this->findByEmail($credentials['email']);
 
         if (!$user || !Hash::check($credentials['password'], $user->password)) {
             return response()->json(['message' => 'Credenciales inválidas'], 401);
@@ -115,8 +131,8 @@ class AuthController extends Controller
     // --- Google OAuth ---
     public function redirectToGoogle(Request $request)
     {
-        \Log::info('Redirecting to Google...');
-        $platform = $request->query('platform', 'web');
+        $platform = $request->query('platform') === 'mobile' ? 'mobile' : 'web';
+
         return Socialite::driver('google')
             ->stateless()
             ->with(['state' => 'platform=' . $platform])
@@ -125,61 +141,81 @@ class AuthController extends Controller
 
     public function handleGoogleCallback(Request $request)
     {
+        $base = $this->isMobileCallback($request)
+            ? 'lockes://'
+            : rtrim(config('app.frontend_url'), '/') . '/#/';
+
         try {
-            $state = $request->query('state');
-            parse_str($state, $stateParams);
-            $platform = $stateParams['platform'] ?? 'web';
-
-            $googleUser = Socialite::driver('google')
-                ->stateless()
-                ->setHttpClient(new \GuzzleHttp\Client(['verify' => false]))
-                ->user();
-            
-            $user = User::where('email', $googleUser->email)->first();
-
-            if (!$user) {
-                $user = User::create([
-                    'email' => $googleUser->email,
-                    'name' => $googleUser->name,
-                    'google_id' => $googleUser->id,
-                    'avatar' => $googleUser->avatar,
-                    'password' => bcrypt(Str::random(16)),
-                ]);
-            } else {
-                // Si existe, solo actualizamos el avatar o el google_id por seguridad, pero NO el nombre
-                $user->update([
-                    'google_id' => $googleUser->id,
-                    'avatar' => $googleUser->avatar,
-                ]);
-            }
-
+            $user = $this->userFromGoogle(Socialite::driver('google')->stateless()->user());
             $token = $user->createToken('auth_token')->plainTextToken;
 
-            if ($platform === 'mobile') {
-                return redirect('lockes://login-success?token=' . urlencode($token));
-            }
+            return redirect()->away($base . 'login-success?token=' . urlencode($token));
+        } catch (\Throwable $e) {
+            Log::error('Google Auth Error: ' . $e->getMessage());
 
-            return redirect(env('FRONTEND_URL', 'http://localhost:5173') . '/#/login-success?token=' . urlencode($token));
-        } catch (\Exception $e) {
-            \Log::error('Google Auth Error: ' . $e->getMessage());
-            
-            $state = $request->query('state');
-            parse_str($state, $stateParams);
-            $platform = $stateParams['platform'] ?? 'web';
-
-            if ($platform === 'mobile') {
-                return redirect('lockes://login?error=auth_failed');
-            }
-
-            return redirect(env('FRONTEND_URL', 'http://localhost:5173') . '/login?error=auth_failed');
+            return redirect()->away($base . 'login?error=auth_failed');
         }
+    }
+
+    private function isMobileCallback(Request $request): bool
+    {
+        $state = $request->query('state');
+        parse_str(is_string($state) ? $state : '', $params);
+
+        return ($params['platform'] ?? 'web') === 'mobile';
+    }
+
+    /**
+     * Busca (o crea) la cuenta del usuario de Google. El id de Google manda sobre
+     * el email, que puede cambiar.
+     */
+    private function userFromGoogle(GoogleUser $googleUser): User
+    {
+        $user = User::where('google_id', $googleUser->getId())->first();
+
+        if (!$user) {
+            // Un email sin verificar no demuestra que la cuenta sea suya.
+            if (($googleUser->getRaw()['email_verified'] ?? true) === false) {
+                throw new \RuntimeException('El email de Google no está verificado.');
+            }
+
+            $user = $this->findByEmail($googleUser->getEmail());
+        }
+
+        if (!$user) {
+            return User::create([
+                'email' => Str::lower($googleUser->getEmail()),
+                'name' => $googleUser->getName() ?: 'Entrenador',
+                'google_id' => $googleUser->getId(),
+                'avatar' => $googleUser->getAvatar(),
+                'password' => Str::random(40),
+            ]);
+        }
+
+        // El nombre no se toca: puede haberlo cambiado en su perfil.
+        $user->update([
+            'google_id' => $googleUser->getId(),
+            'avatar' => $googleUser->getAvatar(),
+        ]);
+
+        return $user;
+    }
+
+    /**
+     * Postgres distingue mayúsculas y hay cuentas antiguas guardadas con ellas:
+     * primero la coincidencia exacta y, si no hay, sin distinguirlas.
+     */
+    private function findByEmail(string $email): ?User
+    {
+        return User::where('email', $email)->first()
+            ?? User::whereRaw('lower(email) = ?', [Str::lower($email)])->first();
     }
 
     public function updateProfile(Request $request)
     {
         $request->validate([
             'name' => 'required|string|max:255',
-        ]);
+        ], self::MESSAGES);
 
         $user = $request->user();
         $user->update([

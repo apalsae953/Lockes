@@ -1,75 +1,84 @@
-import React, { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Edit2, Lock, Plus, Save, Trash2 } from 'lucide-react';
 import { UNIVERSAL_RULES, PRESET_VARIANTS } from '../constants/rulesData';
-import { loadCustomRules, saveCustomRules as persistCustomRules } from '../services/customRules';
-import { Trash2, Plus, Edit2, Lock } from 'lucide-react';
+import { useUi } from '../hooks/useUi';
+import { loadCustomRules, saveCustomRules } from '../services/customRules';
 
-export default function MisReglas() {
-  const [reglasPersonalizadas, setReglasPersonalizadas] = useState(loadCustomRules);
-  const [idEditando, setIdEditando] = useState(null);
-  const [nombre, setNombre] = useState('');
-  const [descripcion, setDescripcion] = useState('');
+const VACIA = { name: '', description: '' };
 
-  const saveCustomRules = (rules) => {
-    persistCustomRules(rules);
-    setReglasPersonalizadas(rules);
-  };
-
-  const handleSave = (e) => {
-    e.preventDefault();
-    if (!nombre.trim() || !descripcion.trim()) return;
-
-    if (idEditando) {
-      const updated = reglasPersonalizadas.map(r =>
-        r.id === idEditando ? { ...r, name: nombre, description: descripcion } : r
-      );
-      saveCustomRules(updated);
-      setIdEditando(null);
-    } else {
-      const newRule = {
-        id: 'cus_' + Date.now().toString(),
-        name: nombre,
-        description: descripcion
-      };
-      saveCustomRules([...reglasPersonalizadas, newRule]);
-    }
-    setNombre('');
-    setDescripcion('');
-  };
-
-  const manejarEdicion = (rule) => {
-    setIdEditando(rule.id);
-    setNombre(rule.name);
-    setDescripcion(rule.description);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const manejarBorrado = (id) => {
-    saveCustomRules(reglasPersonalizadas.filter(r => r.id !== id));
-  };
-
-  const cancelEdit = () => {
-    setIdEditando(null);
-    setNombre('');
-    setDescripcion('');
-  };
-
-  const RuleCard = ({ r, locked }) => (
-    <div className="card glass" style={{ padding: '1.5rem', marginBottom: '1rem', borderLeft: locked ? '4px solid var(--text-muted)' : '4px solid var(--primary)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.2rem', marginBottom: '0' }}>
-          {locked && <Lock size={16} color="var(--text-muted)" />}
-          {r.name}
+function RuleCard({ rule, onEdit, onDelete }) {
+  const locked = !onEdit;
+  return (
+    <div className="card glass" style={{ padding: '1.5rem', marginBottom: '1rem', borderLeft: `4px solid ${locked ? 'var(--text-muted)' : 'var(--primary)'}` }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+        <h3 style={{ fontSize: '1.2rem', margin: 0, overflowWrap: 'anywhere' }}>
+          {locked && <Lock size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />}
+          {rule.name}
         </h3>
         {!locked && (
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button onClick={() => manejarEdicion(r)} style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer' }}><Edit2 size={18} /></button>
-            <button onClick={() => manejarBorrado(r.id)} style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer' }}><Trash2 size={18} /></button>
+          <div style={{ display: 'flex' }}>
+            <button type="button" className="icon-btn" style={{ color: 'var(--accent)' }} onClick={() => onEdit(rule)} aria-label={`Editar ${rule.name}`} title="Editar"><Edit2 size={18} /></button>
+            <button type="button" className="icon-btn" onClick={() => onDelete(rule)} aria-label={`Eliminar ${rule.name}`} title="Eliminar"><Trash2 size={18} /></button>
           </div>
         )}
       </div>
-      <p style={{ color: 'var(--text-muted)', lineHeight: 1.5, marginTop: '0.5rem' }}>{r.description}</p>
+      <p style={{ color: 'var(--text-muted)', lineHeight: 1.5, margin: '0.75rem 0 0', overflowWrap: 'anywhere' }}>{rule.description}</p>
     </div>
   );
+}
+
+export default function MisReglas() {
+  const { toast, confirm } = useUi();
+  const [reglas, setReglas] = useState(loadCustomRules);
+  const [idEditando, setIdEditando] = useState(null);
+  const [form, setForm] = useState(VACIA);
+  const formRef = useRef(null);
+
+  const guardarReglas = (nuevas) => {
+    saveCustomRules(nuevas);
+    setReglas(nuevas);
+  };
+
+  const limpiar = () => {
+    setIdEditando(null);
+    setForm(VACIA);
+  };
+
+  const manejarEnvio = (e) => {
+    e.preventDefault();
+    const name = form.name.trim();
+    const description = form.description.trim();
+    if (!name || !description) {
+      toast('Escribe un nombre y una descripción', 'error');
+      return;
+    }
+    // Las partidas guardan las reglas por nombre.
+    const repetida = [...UNIVERSAL_RULES, ...PRESET_VARIANTS, ...reglas].some(r => r.name === name && r.id !== idEditando);
+    if (repetida) {
+      toast('Ya hay una regla con ese nombre', 'error');
+      return;
+    }
+    if (idEditando) {
+      guardarReglas(reglas.map(r => (r.id === idEditando ? { ...r, name, description } : r)));
+    } else {
+      guardarReglas([...reglas, { id: `cus_${Date.now()}`, name, description }]);
+    }
+    toast(idEditando ? 'Regla actualizada' : 'Regla añadida');
+    limpiar();
+  };
+
+  const editar = ({ id, name, description }) => {
+    setIdEditando(id);
+    setForm({ name, description });
+    formRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    formRef.current.querySelector('input').focus({ preventScroll: true });
+  };
+
+  const borrar = async ({ id, name }) => {
+    if (!await confirm({ title: 'Eliminar regla', message: `Se borrará "${name}" de tu biblioteca. Las partidas que ya la usan conservarán su nombre, pero no la descripción.` })) return;
+    guardarReglas(reglas.filter(r => r.id !== id));
+    if (id === idEditando) limpiar();
+  };
 
   return (
     <div className="container" style={{ paddingBottom: '4rem', paddingTop: '2rem' }}>
@@ -79,47 +88,45 @@ export default function MisReglas() {
 
       <div className="glass" style={{ padding: '2rem', marginBottom: '3rem' }}>
         <h2 style={{ marginBottom: '1.5rem', color: 'var(--accent)' }}>{idEditando ? 'Editar Regla' : 'Crear Nueva Regla'}</h2>
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <div>
-            <label className="form-label" style={{ marginBottom: '0.5rem', display: 'block' }}>Nombre de la Regla</label>
-            <input className="input" placeholder="Ej. Regla de..." value={nombre} onChange={e => setNombre(e.target.value)} />
-          </div>
-          <div>
-            <label className="form-label" style={{ marginBottom: '0.5rem', display: 'block' }}>Descripción / Explicación Detallada</label>
+        <form ref={formRef} onSubmit={manejarEnvio} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <label>
+            <span className="form-label">Nombre de la Regla</span>
+            <input className="input" placeholder="Ej. Regla de..." maxLength={80} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+          </label>
+          <label>
+            <span className="form-label">Descripción / Explicación Detallada</span>
             <textarea
               className="input"
               placeholder="Explica tu norma aquí..."
               style={{ minHeight: '100px', resize: 'vertical' }}
-              value={descripcion}
-              onChange={e => setDescripcion(e.target.value)}
+              value={form.description}
+              onChange={e => setForm({ ...form, description: e.target.value })}
             />
-          </div>
-          <div style={{ display: 'flex', gap: '1rem' }}>
+          </label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
             <button type="submit" className="btn btn-primary">
-              <Plus size={18} /> {idEditando ? 'Guardar Cambios' : 'Añadir a mi Biblioteca'}
+              {idEditando ? <><Save size={18} /> Guardar Cambios</> : <><Plus size={18} /> Añadir a mi Biblioteca</>}
             </button>
-            {idEditando && (
-              <button type="button" className="btn btn-outline" onClick={cancelEdit}>Cancelar</button>
-            )}
+            {idEditando && <button type="button" className="btn btn-outline" onClick={limpiar}>Cancelar</button>}
           </div>
         </form>
       </div>
 
       <div className="reglas-two-col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '2rem' }}>
         <div>
-          <h2 style={{ marginBottom: '1.5rem' }}>Oficiales <span style={{ fontSize: '1rem', color: 'var(--text-muted)' }}>(Base y Dashboard)</span></h2>
-          {UNIVERSAL_RULES.map(r => <RuleCard key={r.id} r={r} locked />)}
-          <h3 style={{ marginTop: '2rem', marginBottom: '1rem', color: 'var(--text-muted)', fontSize: '1.25rem' }}>Variantes del Dashboard</h3>
-          {PRESET_VARIANTS.map(r => <RuleCard key={r.id} r={r} locked />)}
+          <h2 style={{ marginBottom: '1.5rem' }}>Oficiales <span style={{ fontSize: '1rem', color: 'var(--text-muted)' }}>(en todas las partidas)</span></h2>
+          {UNIVERSAL_RULES.map(r => <RuleCard key={r.id} rule={r} />)}
+          <h3 style={{ marginTop: '2rem', marginBottom: '1rem', color: 'var(--text-muted)', fontSize: '1.25rem' }}>Variantes opcionales</h3>
+          {PRESET_VARIANTS.map(r => <RuleCard key={r.id} rule={r} />)}
         </div>
         <div>
           <h2 style={{ marginBottom: '1.5rem', color: 'var(--primary)' }}>Tus Normas Privadas</h2>
-          {reglasPersonalizadas.length === 0 ? (
-            <div style={{ background: 'rgba(0,0,0,0.2)', padding: '2rem', borderRadius: '12px', textAlign: 'center', border: '1px dashed var(--glass-border)' }}>
+          {reglas.length === 0 ? (
+            <div style={{ background: 'var(--bg-input)', padding: '2rem', borderRadius: '12px', textAlign: 'center', border: '1px dashed var(--glass-border)' }}>
               <p style={{ color: 'var(--text-muted)' }}>Todavía no tienes reglas. Empieza a crear arriba.</p>
             </div>
           ) : (
-            reglasPersonalizadas.map(r => <RuleCard key={r.id} r={r} />)
+            reglas.map(r => <RuleCard key={r.id} rule={r} onEdit={editar} onDelete={borrar} />)
           )}
         </div>
       </div>

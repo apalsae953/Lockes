@@ -33,7 +33,7 @@ export default function Contact() {
       } else {
         alert("Hubo un error al enviar el mensaje. Inténtalo de nuevo.");
       }
-    } catch (error) {
+    } catch {
       alert("Error de conexión. Por favor, revisa tu conexión.");
     }
   };

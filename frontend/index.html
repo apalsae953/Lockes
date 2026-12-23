@@ -1,12 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NuzTracker</title>
+    <meta name="description" content="Lleva el registro de tus Nuzlockes de Pokémon: capturas, bajas, vidas, jefes y equipos, con Pokédex, habilidades y tabla de tipos en español." />
+    <title>NuzTracker: tracker de Nuzlockes de Pokémon</title>
   </head>
   <body>
+    <script>
+      // Antes de pintar nada, para que el modo claro no empiece con un destello oscuro.
+      if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode')
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

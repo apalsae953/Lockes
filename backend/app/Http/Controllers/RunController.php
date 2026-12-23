@@ -4,42 +4,31 @@ namespace App\Http\Controllers;
 
 use App\Models\Run;
 use Illuminate\Http\Request;
-
 use Illuminate\Support\Facades\Auth;
 
 class RunController extends Controller
 {
     public function index()
     {
-        // Solo seleccionamos lo necesario de la BD para no cargar blobs pesados (team, custom_bosses, etc.)
-        // Seguimos trayendo encounters solo para calcular el conteo en servidor
+        // Solo las columnas que usa la lista. "encounters" hace falta para contar
+        // capturas y bajas, pero no se envía al cliente porque pesa mucho.
         $runs = Auth::user()->runs()
             ->select('id', 'user_id', 'name', 'game_id', 'game_name', 'vidas_max', 'vidas_actuales', 'encounters', 'created_at')
             ->latest()
-            ->get();
-        
-        $optimized = $runs->map(function ($run) {
-            $runData = $run->toArray();
-            // Calculamos el conteo en el servidor para evitar enviar todo el JSON de encounters al cliente
-            $runData['captures_count'] = collect($run->encounters ?? [])->where('pokemon', '!=', '')->count();
-            
-            // Eliminamos encounters antes de enviar al cliente para reducir el tamaño de la respuesta JSON
-            unset($runData['encounters']);
-            
-            return $runData;
-        });
+            ->get()
+            ->makeHidden('encounters');
 
-        return response()->json($optimized);
+        return response()->json($runs);
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string',
-            'game_id' => 'required|string',
-            'game_name' => 'required|string',
-            'vidas_max' => 'nullable|integer',
-            'vidas_actuales' => 'nullable|integer',
+            'name' => 'required|string|max:255',
+            'game_id' => 'required|string|max:255',
+            'game_name' => 'required|string|max:255',
+            'vidas_max' => 'nullable|integer|min:0|max:9999',
+            'vidas_actuales' => 'nullable|integer|min:0|max:9999',
             'extra_rules' => 'nullable|array',
             'encounters' => 'nullable|array',
             'team' => 'nullable|array',
@@ -67,13 +56,19 @@ class RunController extends Controller
         }
 
         $validated = $request->validate([
-            'name' => 'sometimes|string',
-            'vidas_actuales' => 'sometimes|nullable|integer',
+            'name' => 'sometimes|string|max:255',
+            'vidas_actuales' => 'sometimes|nullable|integer|max:9999',
             'encounters' => 'sometimes|array',
             'team' => 'sometimes|array',
             'custom_bosses' => 'sometimes|array',
             'defeated_bosses' => 'sometimes|array',
         ]);
+
+        // Partidas antiguas pueden traer vidas negativas: se corrigen en vez de
+        // rechazar el guardado entero.
+        if (isset($validated['vidas_actuales'])) {
+            $validated['vidas_actuales'] = max(0, $validated['vidas_actuales']);
+        }
 
         $run->update($validated);
 

@@ -27,6 +27,14 @@ export const EFICACIA_DEFENSIVA = {
   fairy: { weakness: ['poison', 'steel'], resistance: ['fighting', 'bug', 'dark'], immune: ['dragon'] }
 };
 
+/** Lo que hace un ataque de un tipo contra otro: 2, 1, 0.5 o 0. */
+export const attackMultiplier = (attack, defender) => {
+  const { weakness, resistance, immune } = EFICACIA_DEFENSIVA[defender];
+  if (immune.includes(attack)) return 0;
+  if (weakness.includes(attack)) return 2;
+  return resistance.includes(attack) ? 0.5 : 1;
+};
+
 export const calculateEffectiveness = (types) => {
   const effectiveness = {};
   

@@ -1,0 +1,455 @@
+.tracker-page-header,
+.bosses-section-header,
+.captures-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.bosses-section-header h2,
+.captures-section-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.tracker-game {
+  background: var(--accent);
+  color: #fff;
+  text-transform: uppercase;
+  font-size: 1rem;
+  padding: 0.5rem 1rem;
+}
+
+.save-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.save-indicator.failed {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.save-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--primary);
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.tracker-title-input {
+  margin-bottom: 2rem;
+  padding: 0.5rem 0;
+  font-size: 2.5rem;
+  font-weight: 800;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid var(--glass-border);
+  border-radius: 0;
+}
+
+.tracker-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* ── Vidas ── */
+.lives-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.lives-card h4 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.lives-heart {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 90px;
+  height: 90px;
+}
+
+.lives-heart svg {
+  filter: drop-shadow(0 0 10px rgba(239, 68, 68, 0.5));
+}
+
+.lives-number {
+  position: absolute;
+  display: flex;
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+.btn-round {
+  padding: 0.6rem;
+  border-radius: 50%;
+}
+
+.lives-over {
+  margin: 0;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* ── Equipo ── */
+.team-card-mini {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 2rem;
+}
+
+.team-card-mini h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0 0 1.5rem;
+  color: var(--accent);
+  font-size: 1.1rem;
+}
+
+.team-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.team-mini-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text-main);
+  border: 1px dashed var(--glass-border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.light-mode .team-mini-slot {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.team-mini-slot:hover {
+  border-color: var(--accent);
+}
+
+.team-mini-name {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 0.65rem;
+  text-overflow: ellipsis;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.picker-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 64px;
+  margin-bottom: 0.5rem;
+  padding: 0.75rem;
+  background: var(--bg-input);
+  color: var(--text-main);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker-item:hover {
+  background: var(--glass-border);
+}
+
+.picker-item.selected {
+  border-color: var(--accent);
+}
+
+.picker-item strong,
+.picker-item small {
+  display: block;
+}
+
+.picker-item strong {
+  text-transform: capitalize;
+}
+
+.picker-item small {
+  color: var(--text-muted);
+}
+
+.picker-item.picker-clear {
+  justify-content: center;
+  min-height: 0;
+  color: var(--primary);
+}
+
+.picker-tag {
+  margin-left: auto;
+  font-size: 0.7rem;
+  color: var(--accent);
+}
+
+/* ── Jefes ── */
+.level-cap {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.level-cap strong {
+  color: var(--primary);
+}
+
+.boss-strip {
+  display: flex;
+  gap: 1rem;
+  padding: 4px 4px 1rem;
+  overflow-x: auto;
+  user-select: none;
+}
+
+.boss-strip-empty {
+  width: 100%;
+  margin: 0;
+  padding: 2rem;
+  background: var(--bg-input);
+  border-radius: 12px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.boss-card {
+  position: relative;
+  flex-shrink: 0;
+  min-width: 150px;
+  padding: 0;
+  border: 2px solid transparent;
+  transition: filter 0.3s, border-color 0.3s;
+}
+
+.boss-card.defeated {
+  filter: grayscale(0.9) brightness(0.7);
+  border-color: var(--text-muted);
+}
+
+.boss-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 1.5rem 1rem;
+  background: none;
+  border: none;
+  border-radius: inherit;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.boss-skull {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  color: var(--primary);
+  opacity: 0.8;
+}
+
+.boss-photo {
+  width: 80px;
+  height: 80px;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  background: var(--bg-darker);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+
+.boss-card.defeated .boss-photo {
+  border-color: var(--text-muted);
+}
+
+.boss-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.boss-title {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.boss-name {
+  margin: 0.5rem 0;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+}
+
+.boss-level {
+  background: var(--primary);
+  color: #000;
+}
+
+.boss-action {
+  position: absolute;
+  top: 10px;
+  padding: 5px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.boss-delete {
+  color: var(--primary);
+}
+
+/* ── Capturas ── */
+.captures-search-area {
+  position: relative;
+  flex: 1;
+  max-width: 600px;
+}
+
+.captures-search-area svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+}
+
+.captures-search-area .input {
+  padding-left: 2.5rem;
+}
+
+.captures-action-btns {
+  display: flex;
+  gap: 1rem;
+}
+
+.btn-excel {
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+.excel-table tr.dragging {
+  background: rgba(59, 130, 246, 0.15);
+}
+
+.is-dragging,
+.is-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.cell-input {
+  min-width: 0;
+  padding: 0.5rem;
+  background: transparent;
+}
+
+.excel-table select.status-badge {
+  width: 100%;
+  min-width: 118px;
+  padding: 0.5rem 1.75rem 0.5rem 0.75rem;
+  background-position: right 0.6rem center;
+}
+
+.species-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sprite {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--bg-input);
+  color: var(--text-main);
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.sprite.has-forms {
+  border-color: var(--accent);
+  cursor: pointer;
+}
+
+.sprite img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.forms-count {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 16px;
+  height: 16px;
+  background: var(--accent);
+  color: #000;
+  border-radius: 50%;
+  font-size: 0.55rem;
+  font-weight: 800;
+  line-height: 16px;
+}

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Team;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class TeamController extends Controller
 {
@@ -13,7 +14,7 @@ class TeamController extends Controller
      */
     public function index()
     {
-        $teams = Auth::user()->teams()->latest()->get();
+        $teams = Auth::user()->teams()->orderBy('id')->get();
         return response()->json($teams);
     }
 
@@ -68,12 +69,13 @@ class TeamController extends Controller
     }
 
     /**
-     * Sincronización masiva: recibe un array de equipos desde localStorage
-     * y los guarda en el servidor (solo si el usuario no tiene equipos aún).
+     * Sube a la cuenta los equipos creados como invitado (localStorage).
+     * Se añaden a los que ya hubiera; los idénticos se saltan, para que repetir
+     * la petición no los duplique. Devuelve todos los equipos de la cuenta.
      */
     public function sync(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'teams' => 'required|array',
             'teams.*.name' => 'required|string|max:40',
             'teams.*.pokemon' => 'nullable|array',
@@ -82,27 +84,30 @@ class TeamController extends Controller
 
         $user = Auth::user();
 
-        // Solo sincronizar si el usuario no tiene equipos en el servidor todavía
-        if ($user->teams()->count() > 0) {
-            // Ya tiene equipos en el servidor, devolver los del servidor
-            return response()->json([
-                'message' => 'Ya existen equipos en el servidor',
-                'teams' => $user->teams()->latest()->get(),
-            ]);
-        }
+        DB::transaction(function () use ($user, $validated) {
+            $existing = $user->teams()->get();
 
-        $created = [];
-        foreach ($request->teams as $teamData) {
-            $created[] = $user->teams()->create([
-                'name' => $teamData['name'],
-                'pokemon' => $teamData['pokemon'] ?? [null, null, null, null, null, null],
-                'folder' => $teamData['folder'] ?? null,
-            ]);
-        }
+            foreach ($validated['teams'] as $teamData) {
+                $attributes = [
+                    'name' => $teamData['name'],
+                    'pokemon' => $teamData['pokemon'] ?? array_fill(0, 6, null),
+                    'folder' => $teamData['folder'] ?? null,
+                ];
+
+                $match = $existing->search(fn (Team $team) => $team->only(['name', 'pokemon', 'folder']) == $attributes);
+
+                if ($match !== false) {
+                    $existing->forget($match); // cada equipo guardado solo cuenta una vez
+                    continue;
+                }
+
+                $user->teams()->create($attributes);
+            }
+        });
 
         return response()->json([
             'message' => 'Equipos sincronizados correctamente',
-            'teams' => $created,
-        ], 201);
+            'teams' => $user->teams()->orderBy('id')->get(),
+        ]);
     }
 }

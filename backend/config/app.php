@@ -39,7 +39,9 @@ return [
     |
     */
 
-    'debug' => (bool) env('APP_DEBUG', false),
+    // Render define RENDER=true. Allí nunca se activa: con debug, cualquier error
+    // enseña al público las trazas internas.
+    'debug' => env('RENDER') ? false : (bool) env('APP_DEBUG', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -53,6 +55,9 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+
+    // Dirección de la web (React). El login con Google vuelve aquí.
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 
     /*
     |--------------------------------------------------------------------------

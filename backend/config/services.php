@@ -39,6 +39,9 @@ return [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URL'),
+        // Verificación TLS siempre activa. En Windows, si PHP no encuentra los
+        // certificados (cURL error 60), pon aquí la ruta de un cacert.pem.
+        'guzzle' => ['verify' => env('GOOGLE_CA_FILE') ?: true],
     ],
 
 

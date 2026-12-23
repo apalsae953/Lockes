@@ -1,52 +1,26 @@
-import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../services/AuthContext';
-import { Loader2 } from 'lucide-react';
+import { useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Loading } from '../components/Feedback';
+import { getToken, setToken } from '../services/api';
+import { useAuth } from '../services/useAuth';
 
+/** Vuelta del login con Google: /login-success?token=… */
 export default function LoginSuccess() {
-    const { checkUser } = useAuth();
-    const navigate = useNavigate();
+  const { checkUser } = useAuth();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const token = params.get('token');
 
-    useEffect(() => {
-        let isMounted = true;
-        const handleSuccess = async () => {
-            // Capturar el token de la URL (tanto de search como de hash)
-            const params = new URLSearchParams(window.location.search);
-            let token = params.get('token');
-            
-            if (!token) {
-                // Probar parseando desde el hash
-                const hashParts = window.location.hash.split('?');
-                if (hashParts.length > 1) {
-                    const hashParams = new URLSearchParams(hashParts[1]);
-                    token = hashParams.get('token');
-                }
-            }
-            
-            if (token) {
-                localStorage.setItem('token', token);
-            }
+  useEffect(() => {
+    let active = true;
+    if (token) setToken(token);
+    checkUser().then(() => {
+      // Con `replace` el token no se queda en el historial del navegador. Si el
+      // servidor lo rechaza ya no hay token; si no hay conexión, se conserva.
+      if (active) navigate(getToken() ? '/mis-partidas' : '/login?error=auth_failed', { replace: true });
+    });
+    return () => { active = false; };
+  }, [token, checkUser, navigate]);
 
-            // Forzar redirección por si acaso la API se queda colgada
-            setTimeout(() => {
-                if (isMounted) navigate('/mis-partidas');
-            }, 1500);
-
-            try {
-                // Refrescar el estado del usuario
-                await checkUser();
-            } finally {
-                if (isMounted) navigate('/mis-partidas');
-            }
-        };
-        handleSuccess();
-        return () => { isMounted = false; };
-    }, [checkUser, navigate]);
-
-    return (
-        <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <Loader2 className="loader" size={48} color="var(--primary)" />
-            <h2 style={{ marginTop: '1.5rem', color: 'var(--text-muted)' }}>Cargando datos de entrenador...</h2>
-        </div>
-    );
+  return <Loading server label="Cargando datos de entrenador…" />;
 }

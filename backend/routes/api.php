@@ -21,8 +21,8 @@ Route::get('/health', function () {
 });
 
 // Rutas de Formulario (React las busca en /api/...)
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 // Recuperación de contraseña deshabilitada temporalmente
 // Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 // Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.reset');
