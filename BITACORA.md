@@ -39,6 +39,7 @@ Comandos:
 - **Seguir en Supabase, no migrar a Firebase:** el único problema era la pausa por inactividad y se resuelve con un ping periódico.
 - **Keep-alive:** cron-job.org llama cada 10 minutos a `https://lockes.vercel.app/api/health`, que hace una consulta real a `users`. Mantiene despierto Render (se duerme a los 15 min sin tráfico) y activa Supabase (se pausa a los 7 días).
 - **El ping va por Vercel, nunca directo a `lockes.onrender.com`:** con Render dormido, las llamadas directas de cron-job.org reciben un 503 inmediato y no lo despiertan. Tras varios fallos seguidos, cron-job.org desactiva el cronjob. Por Vercel sí despierta (unos 16 s; el límite de cron-job.org es 30 s).
+- **Aviso del cronjob:** solo escribe tras 2 fallos seguidos. Un "Timeout" suelto no es una caída: mirar si en los registros de Render aparece `GET /api/health` con 200 a esa hora. El límite de 30 s ya es el máximo configurado.
 - **Horas gratis de Render:** 750 al mes para todo el workspace. Lockes encendido siempre gasta hasta 744, así que otro servicio gratis encendido puede agotarlas, y entonces Render suspende todos hasta el mes siguiente.
 - **Seguridad de Supabase:** RLS activo en todas las tablas de `public`, sin políticas y sin permisos para `anon`/`authenticated`. Laravel no se ve afectado porque conecta como dueño de las tablas. Un event trigger activa RLS en las tablas nuevas. Esta migración se aplicó en Supabase y no está en el repo.
 - **Reglas personalizadas:** viven en `localStorage`, clave `customRules`, formato `{ id, name, description }`. Usar siempre `customRules.js`, que también recupera el formato antiguo.
@@ -55,19 +56,20 @@ Comandos:
 - Web, API y base de datos funcionan.
 - Cronjob activo, con las respuestas guardadas en su historial.
 - Recuperación de contraseña y página de contacto desactivadas (rutas comentadas).
-- Revisión completa del 2026-12-23 hecha y probada en local; falta desplegarla (push a `main`).
-- Sin probar: login con Google real, imagen Docker y app Android con estos cambios.
+- Revisión completa del 2026-12-23 publicada el 2026-12-25 en Vercel y Render, comprobada como invitado.
+- Sin probar: entrar de verdad con Google y la app Android con estos cambios. Los errores de Google no salen en los registros de Render (Laravel los escribe en un archivo del contenedor).
 - Faltan 9 imágenes de jefes de Pokémon Z en `frontend/public/bosses/pokemonz/` (canola, hisopo, zafra, clavelina, hibis, anturia, rupico, arrayan, siempreviva); sale una Poké Ball de reserva.
 
 ## 5. Próximos pasos
 
-- Subir la revisión y comprobar en producción el login con Google y el guardado.
+- Comprobar en producción el login con Google y el guardado con una cuenta real.
 - Decidir si se hace copia periódica de la base de datos: el plan gratis de Supabase no la incluye.
 - Tarea de seguridad del backend de noviembre (pendiente del usuario).
 - Vigilar las horas gratis de Render si se reactiva otro servicio del workspace.
 
 ## 6. Historial
 
+- 2026-12-25: publicada la revisión. Cronjob: hubo un "Timeout" suelto a las 06:20 GMT; el servidor contestó 200 en 2 s y se perdió la respuesta. Ahora avisa tras 2 fallos seguidos.
 - 2026-12-23: revisión general. API: sesión, límites, mensajes en español y tests. Web: autoguardado con reintento, subida de partidas y equipos locales a la cuenta, tracker, equipos, Pokédex y Habilidex rehechos, móvil y modo claro, carga inicial más ligera.
 - 2026-12-22: cronjob arreglado. Llevaba desactivado desde el 16-12 porque Render se durmió y rechazaba el ping directo; ahora va por Vercel. Creada esta bitácora.
 - 2026-11-17: vuelven a verse las reglas oficiales y se unifica el guardado de las personalizadas (`customRules.js`).
