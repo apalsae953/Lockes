@@ -41,4 +41,10 @@ EXPOSE 80
 
 # 6. Comandos de arranque: Limpieza de rutas y ejecución del servidor
 # Esto asegura que Render lea las rutas nuevas que has escrito en web.php
-CMD sh -c "php artisan route:clear && php artisan config:clear && php artisan migrate --force && apache2-foreground"
+#
+# APP_KEY se genera nueva en cada arranque y sustituye a la que haya en Render: así
+# ninguna clave antigua vale. Se puede porque nada guardado depende de ella (los tokens
+# de Sanctum y las contraseñas usan otro hash). Si algún día se cifran datos con Crypt o
+# casts 'encrypted', o hay más de una instancia, hay que volver a una clave fija.
+CMD export APP_KEY=base64:$(head -c 32 /dev/urandom | base64) \
+    && php artisan route:clear && php artisan config:clear && php artisan migrate --force && apache2-foreground
